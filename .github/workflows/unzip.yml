@@ -1,0 +1,40 @@
+name: Unzip overflow
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract zip contents
+        run: |
+          mkdir -p /tmp/extract
+          unzip -o overflow.zip -d /tmp/extract
+          python3 - <<'PY'
+          import shutil, pathlib
+          src = pathlib.Path('/tmp/extract')
+          entries = [p for p in src.iterdir() if p.name != '__MACOSX']
+          if len(entries) == 1 and entries[0].is_dir():
+              src = entries[0]
+          for p in src.iterdir():
+              if p.name == '__MACOSX':
+                  continue
+              dest = pathlib.Path(p.name)
+              if dest.exists() and dest.is_dir() and p.is_dir():
+                  shutil.copytree(p, dest, dirs_exist_ok=True)
+              else:
+                  if dest.exists():
+                      if dest.is_dir():
+                          shutil.rmtree(dest)
+                      else:
+                          dest.unlink()
+                  shutil.move(str(p), str(dest))
+          PY
+          rm -f overflow.zip
+          ls -la
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Extract overflow.zip contents"
+          git push
